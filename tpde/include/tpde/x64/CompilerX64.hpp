@@ -147,11 +147,15 @@ public:
       .red_zone_size = 128,
   };
 
-private:
+protected:
   u32 gp_cnt = 0, xmm_cnt = 0, stack = 0;
   // The next N assignments must go to the stack.
   unsigned must_assign_stack = 0;
   u32 ret_gp_cnt = 0, ret_xmm_cnt = 0;
+
+  CCAssignerSysV(const CCInfo &info, bool vararg) : CCAssigner(info) {
+    this->vararg = vararg;
+  }
 
 public:
   CCAssignerSysV(bool vararg = false) : CCAssigner(Info) {
@@ -232,6 +236,59 @@ public:
     } else if (arg.bank == RegBank{1}) {
       if (ret_xmm_cnt + arg.consecutive < 2) {
         arg.reg = Reg{ret_xmm_cnt == 0 ? AsmReg::XMM0 : AsmReg::XMM1};
+        ret_xmm_cnt += 1;
+      } else {
+        error = true;
+      }
+    } else {
+      error = true;
+    }
+  }
+};
+
+/// Swift calling convention (LLVM's swiftcc): System V, except that the context
+/// argument (swiftself) is passed in R13, which stays callee-saved, that the
+/// struct return pointer is passed in RAX, and that up to four values per
+/// register bank are returned in registers.
+class CCAssignerSwift : public CCAssignerSysV {
+public:
+  static constexpr CCInfo Info{
+      .allocatable_regs = CCAssignerSysV::Info.allocatable_regs,
+      .callee_saved_regs = CCAssignerSysV::Info.callee_saved_regs,
+      .arg_regs = CCAssignerSysV::Info.arg_regs |
+                  create_bitmask({AsmReg::R13, AsmReg::AX}),
+      .red_zone_size = CCAssignerSysV::Info.red_zone_size,
+  };
+
+  CCAssignerSwift(bool vararg = false) : CCAssignerSysV(Info, vararg) {}
+
+  void assign_arg(CCAssignment &arg) override {
+    if (arg.swift_self) {
+      assert(arg.bank == RegBank{0} && !arg.byval);
+      arg.reg = Reg{AsmReg::R13};
+      return;
+    }
+    if (arg.sret) {
+      arg.reg = Reg{AsmReg::AX};
+      return;
+    }
+    CCAssignerSysV::assign_arg(arg);
+  }
+
+  void assign_ret(CCAssignment &arg) override {
+    assert(!arg.byval && !arg.sret);
+    if (arg.bank == RegBank{0}) {
+      static constexpr std::array<AsmReg, 4> gp_ret_regs{
+          AsmReg::AX, AsmReg::DX, AsmReg::CX, AsmReg::R8};
+      if (ret_gp_cnt + arg.consecutive < gp_ret_regs.size()) {
+        arg.reg = gp_ret_regs[ret_gp_cnt];
+        ret_gp_cnt += 1;
+      } else {
+        error = true;
+      }
+    } else if (arg.bank == RegBank{1}) {
+      if (ret_xmm_cnt + arg.consecutive < 4) {
+        arg.reg = Reg{AsmReg::XMM0 + ret_xmm_cnt};
         ret_xmm_cnt += 1;
       } else {
         error = true;
@@ -443,6 +500,11 @@ struct CompilerX64 : BaseTy<Adaptor, Derived, Config> {
       materialize_constant(const u64 *data, RegBank bank, u32 size, AsmReg dst);
 
   AsmReg select_fixed_assignment_reg(AssignmentPartRef, IRValueRef);
+
+  /// Registers that must not hold a fixed assignment in the current function,
+  /// e.g. because calls pass arguments in them. Derived compilers can shadow
+  /// this.
+  static u64 cur_func_fixed_assignment_exclude() { return 0; }
 
   /// Jump conditions.
   enum class Jump {
@@ -1325,6 +1387,7 @@ AsmReg
   assert(bank.id() <= Config::NUM_BANKS);
   auto reg_mask = this->register_file.bank_regs(bank);
   reg_mask &= ~fixed_assignment_nonallocatable_mask;
+  reg_mask &= ~this->derived()->cur_func_fixed_assignment_exclude();
 
   const auto find_possible_regs = [this,
                                    reg_mask](const u64 preferred_regs) -> u64 {

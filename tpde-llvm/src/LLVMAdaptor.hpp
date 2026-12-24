@@ -222,6 +222,8 @@ struct LLVMAdaptor {
   llvm::Function *cur_func = nullptr;
   bool func_unsupported = false;
   bool func_has_dynamic_alloca = false;
+  /// Whether the function or one of its calls uses the Swift convention.
+  bool func_uses_swiftcc = false;
 
   tpde::util::SmallVector<BlockInfo, 128> blocks;
   tpde::util::SmallVector<u32, 256> block_succ_indices;
@@ -471,6 +473,12 @@ public:
   u32 cur_arg_byval_size(const u32 idx) const {
     return mod->getDataLayout().getTypeAllocSize(
         cur_func->getParamByValType(idx));
+  }
+
+  bool cur_arg_is_swift_self(const u32 idx) const {
+    return func_uses_swiftcc &&
+           cur_func->hasParamAttribute(idx,
+                                       llvm::Attribute::AttrKind::SwiftSelf);
   }
 
   bool cur_arg_is_sret(const u32 idx) const {

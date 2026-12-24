@@ -46,7 +46,10 @@ struct LLVMCompilerX64 : tpde::x64::CompilerX64<LLVMAdaptor,
 
   std::unique_ptr<LLVMAdaptor> adaptor;
 
-  std::variant<std::monostate, tpde::x64::CCAssignerSysV> cc_assigners;
+  std::variant<std::monostate,
+               tpde::x64::CCAssignerSysV,
+               tpde::x64::CCAssignerSwift>
+      cc_assigners;
 
   static constexpr std::array<AsmReg, 2> LANDING_PAD_RES_REGS = {AsmReg::AX,
                                                                  AsmReg::DX};
@@ -78,6 +81,13 @@ struct LLVMCompilerX64 : tpde::x64::CompilerX64<LLVMAdaptor,
   }
 
   void load_address_of_var_reference(AsmReg dst, tpde::AssignmentPartRef ap);
+
+  /// Calls with the Swift convention pass the context argument in R13.
+  u64 cur_func_fixed_assignment_exclude() const {
+    return this->adaptor->func_uses_swiftcc
+               ? (u64{1} << tpde::x64::AsmReg{tpde::x64::AsmReg::R13}.id())
+               : 0;
+  }
 
   tpde::CCAssigner *get_ccassigner(llvm::CallingConv::ID cc,
                                    llvm::FunctionType *ft);
@@ -237,6 +247,9 @@ tpde::CCAssigner *LLVMCompilerX64::get_ccassigner(llvm::CallingConv::ID cc,
     // x86_64_sysvcc.
     cc_assigners = tpde::x64::CCAssignerSysV(var_arg);
     return &std::get<tpde::x64::CCAssignerSysV>(cc_assigners);
+  case llvm::CallingConv::Swift:
+    cc_assigners = tpde::x64::CCAssignerSwift(var_arg);
+    return &std::get<tpde::x64::CCAssignerSwift>(cc_assigners);
   default: return nullptr;
   }
 }
