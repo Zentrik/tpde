@@ -2313,3 +2313,40 @@ define double @fn_many_args_floatdouble(double %p0, float %p1, double %p2, float
   %r = call double @fn_many_args_double(double %p2, float %p3, double %p4, float %p5, double %p6, float %p7, double %p8, float %p9, double %p10, float 0.0, double 0.0)
   ret double %p10
 }
+
+declare void @fn_v_i128z_i128s(i128 zeroext, i128 signext)
+define void @call_fn_v_i128z_i128s(i128 %a, i128 %b) {
+; X64-LABEL: <call_fn_v_i128z_i128s>:
+; X64:         push rbp
+; X64-NEXT:    mov rbp, rsp
+; X64-NEXT:    sub rsp, 0x40
+; X64-NEXT:    mov qword ptr [rbp - 0x40], rdi
+; X64-NEXT:    mov rdi, rdx
+; X64-NEXT:    mov qword ptr [rbp - 0x38], rsi
+; X64-NEXT:    mov rsi, rcx
+; X64-NEXT:    mov rdx, qword ptr [rbp - 0x40]
+; X64-NEXT:    mov rcx, qword ptr [rbp - 0x38]
+; X64-NEXT:    call <L0>
+; X64-NEXT:     R_X86_64_PLT32 fn_v_i128z_i128s-0x4
+; X64-NEXT:  <L0>:
+; X64-NEXT:    add rsp, 0x40
+; X64-NEXT:    pop rbp
+; X64-NEXT:    ret
+;
+; ARM64-LABEL: <call_fn_v_i128z_i128s>:
+; ARM64:         stp x29, x30, [sp, #-0xb0]!
+; ARM64-NEXT:    mov x29, sp
+; ARM64-NEXT:    str x0, [x29, #0xa0]
+; ARM64-NEXT:    mov x0, x2
+; ARM64-NEXT:    str x1, [x29, #0xa8]
+; ARM64-NEXT:    mov x1, x3
+; ARM64-NEXT:    ldr x2, [x29, #0xa0]
+; ARM64-NEXT:    ldr x3, [x29, #0xa8]
+; ARM64-NEXT:  <L0>:
+; ARM64-NEXT:    bl <L0>
+; ARM64-NEXT:     R_AARCH64_CALL26 fn_v_i128z_i128s
+; ARM64-NEXT:    ldp x29, x30, [sp], #0xb0
+; ARM64-NEXT:    ret
+  call void @fn_v_i128z_i128s(i128 zeroext %b, i128 signext %a)
+  ret void
+}
