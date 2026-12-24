@@ -289,6 +289,10 @@ struct LLVMCompilerBase : public LLVMCompiler,
   // TODO(ts): check if it helps to check this
   static bool cur_func_may_emit_calls() { return true; }
 
+  bool cur_func_calls_returns_twice() const {
+    return this->adaptor->func_calls_returns_twice;
+  }
+
   SymRef cur_personality_func() const;
 
   static bool try_force_fixed_assignment(IRValueRef) { return false; }

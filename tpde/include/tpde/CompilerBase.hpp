@@ -138,6 +138,11 @@ struct CompilerBase {
     /// can be converted into dynamic allocas, this is only valid after static
     /// allocas were processed.
     bool has_dynamic_alloca;
+    /// Whether freed stack slots may be given to other values. Cleared for
+    /// functions that call a function which can return twice (setjmp): a value
+    /// that is live at such a call can be read after the second return, which
+    /// liveness does not see, so its slot must keep its contents.
+    bool reuse_slots;
     /// Whether the function is guaranteed to be a leaf function. Throughout the
     /// entire function, the compiler may assume the absence of function calls.
     bool is_leaf_function;
@@ -372,6 +377,10 @@ public:
 
   /// \name Stack Slots
   /// @{
+
+  /// Whether the current function calls a function that can return twice
+  /// (e.g., setjmp). Derived compilers can shadow this.
+  static bool cur_func_calls_returns_twice() { return false; }
 
   /// Allocate a static stack slot.
   i32 allocate_stack_slot(u32 size);
@@ -1158,6 +1167,8 @@ void CompilerBase<Adaptor, Derived, Config>::free_stack_slot(i32 slot,
   if (size == 0) [[unlikely]] {
     assert(slot == 0 && "unexpected slot for zero-sized stack-slot?");
     // Do nothing.
+  } else if (!stack.reuse_slots) [[unlikely]] {
+    // Keep the slot's contents, see reuse_slots.
   } else if (size <= 16) [[likely]] {
     u32 free_list_idx = size == 1 ? 0 : 32 - util::cnt_lz<u32>(size - 1);
     stack.fixed_free_lists[free_list_idx].push_back(slot);
@@ -2337,6 +2348,7 @@ bool CompilerBase<Adaptor, Derived, Config>::compile_func(const IRFuncRef func,
   // TODO: sort out the inconsistency about adaptor vs. compiler methods.
   stack.has_dynamic_alloca = this->adaptor->cur_has_dynamic_alloca();
   stack.is_leaf_function = !derived()->cur_func_may_emit_calls();
+  stack.reuse_slots = !derived()->cur_func_calls_returns_twice();
   stack.generated_call = false;
   stack.frame_used = false;
 

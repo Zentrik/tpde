@@ -222,6 +222,8 @@ struct LLVMAdaptor {
   llvm::Function *cur_func = nullptr;
   bool func_unsupported = false;
   bool func_has_dynamic_alloca = false;
+  /// Whether the function contains a call marked returns_twice.
+  bool func_calls_returns_twice = false;
 
   tpde::util::SmallVector<BlockInfo, 128> blocks;
   tpde::util::SmallVector<u32, 256> block_succ_indices;
