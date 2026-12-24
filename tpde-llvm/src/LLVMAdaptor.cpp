@@ -203,6 +203,12 @@ llvm::Instruction *LLVMAdaptor::handle_inst_in_block(llvm::Instruction *inst) {
     func_has_dynamic_alloca = true;
   }
 
+  if (const auto *call = llvm::dyn_cast<llvm::CallBase>(inst)) {
+    if (call->hasFnAttr(llvm::Attribute::ReturnsTwice)) [[unlikely]] {
+      func_calls_returns_twice = true;
+    }
+  }
+
   // Check operands for constants; PHI nodes are handled by predecessors.
   if (!llvm::isa<llvm::PHINode>(inst)) {
     for (llvm::Use &use : inst->operands()) {
@@ -270,6 +276,7 @@ bool LLVMAdaptor::switch_func(const IRFuncRef function) {
   block_succ_ranges.clear();
   initial_stack_slot_indices.clear();
   func_has_dynamic_alloca = false;
+  func_calls_returns_twice = false;
   values.clear();
 
   const size_t arg_count = function->arg_size();
