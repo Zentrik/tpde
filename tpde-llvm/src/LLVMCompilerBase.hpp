@@ -4063,8 +4063,10 @@ bool LLVMCompilerBase<Adaptor, Derived, Config>::handle_call(
       break;
     case LLVMBasicValType::i128:
       arg.byval_align = 16;
-      if (call->paramHasAttr(i, llvm::Attribute::AttrKind::ZExt) ||
-          call->paramHasAttr(i, llvm::Attribute::AttrKind::SExt)) {
+      // Extension is a no-op for i128, which has no unused bits.
+      if (op->getType()->getIntegerBitWidth() != 128 &&
+          (call->paramHasAttr(i, llvm::Attribute::AttrKind::ZExt) ||
+           call->paramHasAttr(i, llvm::Attribute::AttrKind::SExt))) {
         return false;
       }
       break;
