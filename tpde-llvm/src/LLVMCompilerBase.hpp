@@ -4044,6 +4044,9 @@ bool LLVMCompilerBase<Adaptor, Derived, Config>::handle_call(
         }
       } else if (call->paramHasAttr(i, llvm::Attribute::AttrKind::StructRet)) {
         arg.flag = CallArg::Flag::sret;
+      } else if (call->getCallingConv() == llvm::CallingConv::Swift &&
+                 call->paramHasAttr(i, llvm::Attribute::AttrKind::SwiftSelf)) {
+        arg.flag = CallArg::Flag::swift_self;
       }
       break;
     case LLVMBasicValType::i8:

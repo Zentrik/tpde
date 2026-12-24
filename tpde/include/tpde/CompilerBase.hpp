@@ -53,6 +53,10 @@ struct CCAssignment {
   /// explicitly copy the value.
   bool byval : 1 = false;
 
+  /// Argument is the context argument of the Swift calling convention, which
+  /// has a dedicated callee-saved register.
+  bool swift_self : 1 = false;
+
   /// Extend integer argument. Highest bit indicates signed-ness, lower bits
   /// indicate the source width from which the argument should be extended.
   u8 int_ext = 0;
@@ -229,6 +233,7 @@ public:
       sret,        ///< Struct return pointer.
       byval,       ///< Value is copied into corresponding stack slot.
       allow_split, ///< Value parts can be split across stack/registers.
+      swift_self,  ///< Context argument of the Swift calling convention.
     };
 
     explicit CallArg(IRValueRef value,
@@ -723,6 +728,8 @@ void CompilerBase<Adaptor, Derived, Config>::CallBuilderBase<
                        CCAssignment{
                            .consecutive = u8(allow_split ? 0 : remaining),
                            .sret = arg.flag == CallArg::Flag::sret,
+                           .swift_self =
+                               arg.flag == CallArg::Flag::swift_self,
                            .int_ext = int_ext,
                            .align = u8(part_idx == 0 ? align : 1),
                        });
@@ -1224,6 +1231,10 @@ void CompilerBase<Adaptor, Derived, Config>::prologue_assign_arg(
         .bank = vp.bank(),
         .size = vp.part_size(),
     };
+    // Optional in the adaptor: only IRs with the Swift convention have it.
+    if constexpr (requires { adaptor->cur_arg_is_swift_self(arg_idx); }) {
+      cca.swift_self = adaptor->cur_arg_is_swift_self(arg_idx);
+    }
     cc_assigner->assign_arg(cca);
     derived()->prologue_assign_arg_part(std::move(vp), cca);
   }
