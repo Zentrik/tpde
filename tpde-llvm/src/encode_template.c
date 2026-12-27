@@ -536,11 +536,10 @@ float TARGET_V1 minnumf32(float a, float b) { return __builtin_fminf(a, b); }
 double TARGET_V1 minnumf64(double a, double b) { return __builtin_fmin(a, b); }
 float TARGET_V1 maxnumf32(float a, float b) { return __builtin_fmaxf(a, b); }
 double TARGET_V1 maxnumf64(double a, double b) { return __builtin_fmax(a, b); }
-// TODO: enable when Clang exposes llvm.minimum/maximum
-//float TARGET_V1 minimumf32(float a, float b) { return __builtin_fminimumf(a, b); }
-//double TARGET_V1 minimumf64(double a, double b) { return __builtin_fminimum(a, b); }
-//float TARGET_V1 maximumf32(float a, float b) { return __builtin_fmaximumf(a, b); }
-//double TARGET_V1 maximumf64(double a, double b) { return __builtin_fmaximum(a, b); }
+float TARGET_V1 minimumf32(float a, float b) { return __builtin_elementwise_minimum(a, b); }
+double TARGET_V1 minimumf64(double a, double b) { return __builtin_elementwise_minimum(a, b); }
+float TARGET_V1 maximumf32(float a, float b) { return __builtin_elementwise_maximum(a, b); }
+double TARGET_V1 maximumf64(double a, double b) { return __builtin_elementwise_maximum(a, b); }
 float TARGET_V1 minimumnumf32(float a, float b) { return __builtin_fminimum_numf(a, b); }
 double TARGET_V1 minimumnumf64(double a, double b) { return __builtin_fminimum_num(a, b); }
 float TARGET_V1 maximumnumf32(float a, float b) { return __builtin_fmaximum_numf(a, b); }
